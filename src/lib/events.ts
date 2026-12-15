@@ -83,9 +83,10 @@ export function eventTimes(event: any) {
     const last = eventDay(event.endDate)
     return { start, end: event.endTime ? `${last}T${event.endTime}:00-03:00` : last }
   }
-  if (!event.endTime || !event.startTime) return { start, end: undefined }
-  const endDay = event.endTime <= event.startTime ? new Date(new Date(`${day}T12:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10) : day
-  return { start, end: `${endDay}T${event.endTime}:00-03:00` }
+  const nextDay = new Date(new Date(`${day}T12:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10)
+  // No closing time announced: the end is the day only, the next one for nights that start late
+  if (!event.endTime || !event.startTime) return { start, end: event.startTime >= '22:00' ? nextDay : day }
+  return { start, end: `${event.endTime <= event.startTime ? nextDay : day}T${event.endTime}:00-03:00` }
 }
 
 const STATUS_SCHEMA: Record<string, string> = {
@@ -105,7 +106,7 @@ export function eventSchema(event: any, locale: Locale) {
     name: event.title,
     description: event.seoDescription || event.tagline || undefined,
     startDate: start,
-    ...(end && { endDate: end }),
+    endDate: end,
     eventStatus: STATUS_SCHEMA[event.status] ?? STATUS_SCHEMA[EVENT_STATUS.SCHEDULED],
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     inLanguage: HTML_LANG[locale],
